@@ -1,144 +1,136 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8" />
-    <title>Google Login + Drive Full Demo</title>
+  <meta charset="UTF-8" />
+  <title>Google Drive Demo Fixed</title>
 
-    <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background: #f0f2f5;
-            text-align: center;
-            padding: 30px;
-        }
+  <style>
+    body {
+      font-family: Arial;
+      background: #f4f4f4;
+      text-align: center;
+      padding: 30px;
+    }
 
-        .card {
-            background: white;
-            padding: 20px;
-            border-radius: 12px;
-            width: 400px;
-            margin: auto;
-            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
-        }
+    .card {
+      background: white;
+      padding: 20px;
+      width: 420px;
+      margin: auto;
+      border-radius: 12px;
+      box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+    }
 
-        img {
-            border-radius: 50%;
-            margin-top: 10px;
-        }
+    img {
+      border-radius: 50%;
+      margin-top: 10px;
+    }
 
-        .box {
-            text-align: left;
-            margin-top: 15px;
-            background: #f7f7f7;
-            padding: 10px;
-            border-radius: 8px;
-            font-size: 14px;
-            word-break: break-word;
-        }
+    #files {
+      text-align: left;
+      margin-top: 15px;
+    }
 
-        #files p {
-            margin: 5px 0;
-        }
-
-        .title {
-            font-weight: bold;
-            margin-top: 15px;
-        }
-    </style>
+    .btn {
+      margin-top: 10px;
+      padding: 10px 15px;
+      border: none;
+      background: #4285F4;
+      color: white;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+  </style>
 </head>
 <body>
 
 <div class="card">
 
-    <h2>Google Login + Drive Demo</h2>
+  <h2>Google Login + Drive Access</h2>
 
-    <!-- Google Login -->
-    <div id="g_id_onload"
-         data-client_id="YOUR_CLIENT_ID"
-         data-callback="handleLogin"
-         data-scope="openid email profile https://www.googleapis.com/auth/drive.readonly"
-         data-ux_mode="popup">
-    </div>
+  <!-- GOOGLE LOGIN -->
+  <div id="g_id_onload"
+       data-client_id="690403653326-dm87n9lapsad7ii6u6qcin2eb563b2h3.apps.googleusercontent.com"
+       data-callback="handleCredentialResponse"
+       data-auto_prompt="false">
+  </div>
 
-    <div class="g_id_signin"
-         data-type="standard"
-         data-size="large">
-    </div>
+  <div class="g_id_signin"
+       data-type="standard"
+       data-size="large">
+  </div>
 
-    <!-- USER INFO -->
-    <div id="user"></div>
+  <div id="user"></div>
 
-    <!-- TOKEN INFO -->
-    <div id="token" class="box"></div>
+  <button class="btn" onclick="getDriveAccess()">Get Drive Files</button>
 
-    <!-- DRIVE FILES -->
-    <div id="files"></div>
+  <div id="files"></div>
 
 </div>
 
 <script>
+let tokenClient;
+let accessToken = "";
+
 function parseJwt(token) {
-    return JSON.parse(atob(token.split('.')[1]));
+  return JSON.parse(atob(token.split('.')[1]));
 }
 
-function handleLogin(response) {
+// STEP 1: LOGIN
+function handleCredentialResponse(response) {
+  const user = parseJwt(response.credential);
 
-    // ===== USER INFO =====
-    const user = parseJwt(response.credential);
+  document.getElementById("user").innerHTML = `
+    <h3>${user.name}</h3>
+    <p>${user.email}</p>
+    <img src="${user.picture}" width="80">
+  `;
 
-    document.getElementById("user").innerHTML = `
-        <div class="title">User Info</div>
-        <img src="${user.picture}" width="80">
-        <p><b>Name:</b> ${user.name}</p>
-        <p><b>Email:</b> ${user.email}</p>
-        <p><b>User ID:</b> ${user.sub}</p>
-    `;
+  console.log("User:", user);
+}
 
-    console.log("USER:", user);
+// STEP 2: INIT DRIVE ACCESS
+function getDriveAccess() {
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: "690403653326-dm87n9lapsad7ii6u6qcin2eb563b2h3.apps.googleusercontent.com",
+    scope: "https://www.googleapis.com/auth/drive.readonly",
+    callback: (tokenResponse) => {
+      accessToken = tokenResponse.access_token;
 
-    // ===== GET DRIVE TOKEN =====
-    const tokenClient = google.accounts.oauth2.initTokenClient({
-        client_id: "YOUR_CLIENT_ID",
-        scope: "https://www.googleapis.com/auth/drive.readonly",
-        callback: (tokenResponse) => {
+      console.log("Access Token:", accessToken);
 
-            console.log("ACCESS TOKEN:", tokenResponse.access_token);
+      loadDriveFiles();
+    }
+  });
 
-            // show token (learning only)
-            document.getElementById("token").innerHTML = `
-                <div class="title">Access Token (Drive)</div>
-                ${tokenResponse.access_token}
-            `;
+  tokenClient.requestAccessToken();
+}
 
-            // ===== CALL GOOGLE DRIVE API =====
-            fetch("https://www.googleapis.com/drive/v3/files?pageSize=10", {
-                headers: {
-                    Authorization: "Bearer " + tokenResponse.access_token
-                }
-            })
-            .then(res => res.json())
-            .then(data => {
+// STEP 3: CALL DRIVE API
+function loadDriveFiles() {
+  fetch("https://www.googleapis.com/drive/v3/files?pageSize=10", {
+    headers: {
+      Authorization: "Bearer " + accessToken
+    }
+  })
+  .then(res => res.json())
+  .then(data => {
+    console.log("Drive Data:", data);
 
-                console.log("DRIVE DATA:", data);
+    let html = "<h3>Your Drive Files:</h3>";
 
-                let html = `<div class="title">Drive Files</div>`;
+    if (!data.files || data.files.length === 0) {
+      html += "<p>No files found</p>";
+    } else {
+      data.files.forEach(file => {
+        html += `<p>📄 ${file.name}</p>`;
+      });
+    }
 
-                if (!data.files || data.files.length === 0) {
-                    html += "<p>No files found</p>";
-                } else {
-                    data.files.forEach(file => {
-                        html += `<p>📄 ${file.name}</p>`;
-                    });
-                }
-
-                document.getElementById("files").innerHTML = html;
-            });
-        }
-    });
-
-    tokenClient.requestAccessToken();
+    document.getElementById("files").innerHTML = html;
+  });
 }
 </script>
 
