@@ -2,31 +2,25 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Google Login</title>
+    <title>Google Login + Drive Full Demo</title>
 
-    <!-- Google Identity Services -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 
     <style>
         body {
             font-family: Arial, sans-serif;
-            background: #f5f5f5;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-            margin: 0;
-            flex-direction: column;
+            background: #f0f2f5;
+            text-align: center;
+            padding: 30px;
         }
 
         .card {
             background: white;
-            padding: 25px;
+            padding: 20px;
             border-radius: 12px;
+            width: 400px;
+            margin: auto;
             box-shadow: 0 5px 20px rgba(0,0,0,0.1);
-            text-align: center;
-            width: 300px;
         }
 
         img {
@@ -34,8 +28,23 @@
             margin-top: 10px;
         }
 
-        #user {
-            display: none;
+        .box {
+            text-align: left;
+            margin-top: 15px;
+            background: #f7f7f7;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 14px;
+            word-break: break-word;
+        }
+
+        #files p {
+            margin: 5px 0;
+        }
+
+        .title {
+            font-weight: bold;
+            margin-top: 15px;
         }
     </style>
 </head>
@@ -43,12 +52,14 @@
 
 <div class="card">
 
-    <h2>Login with Google</h2>
+    <h2>Google Login + Drive Demo</h2>
 
-    <!-- Google button -->
+    <!-- Google Login -->
     <div id="g_id_onload"
-         data-client_id="690403653326-dm87n9lapsad7ii6u6qcin2eb563b2h3.apps.googleusercontent.com"
-         data-callback="handleLogin">
+         data-client_id="YOUR_CLIENT_ID"
+         data-callback="handleLogin"
+         data-scope="openid email profile https://www.googleapis.com/auth/drive.readonly"
+         data-ux_mode="popup">
     </div>
 
     <div class="g_id_signin"
@@ -56,30 +67,79 @@
          data-size="large">
     </div>
 
-    <!-- User info -->
-    <div id="user">
-        <img id="pic" width="80" />
-        <h3 id="name"></h3>
-        <p id="email"></p>
-    </div>
+    <!-- USER INFO -->
+    <div id="user"></div>
+
+    <!-- TOKEN INFO -->
+    <div id="token" class="box"></div>
+
+    <!-- DRIVE FILES -->
+    <div id="files"></div>
 
 </div>
 
 <script>
-    function parseJwt(token) {
-        return JSON.parse(atob(token.split('.')[1]));
-    }
+function parseJwt(token) {
+    return JSON.parse(atob(token.split('.')[1]));
+}
 
-    function handleLogin(response) {
-        const user = parseJwt(response.credential);
+function handleLogin(response) {
 
-        document.getElementById("user").style.display = "block";
-        document.getElementById("pic").src = user.picture;
-        document.getElementById("name").textContent = user.name;
-        document.getElementById("email").textContent = user.email;
+    // ===== USER INFO =====
+    const user = parseJwt(response.credential);
 
-        console.log("User:", user);
-    }
+    document.getElementById("user").innerHTML = `
+        <div class="title">User Info</div>
+        <img src="${user.picture}" width="80">
+        <p><b>Name:</b> ${user.name}</p>
+        <p><b>Email:</b> ${user.email}</p>
+        <p><b>User ID:</b> ${user.sub}</p>
+    `;
+
+    console.log("USER:", user);
+
+    // ===== GET DRIVE TOKEN =====
+    const tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: "YOUR_CLIENT_ID",
+        scope: "https://www.googleapis.com/auth/drive.readonly",
+        callback: (tokenResponse) => {
+
+            console.log("ACCESS TOKEN:", tokenResponse.access_token);
+
+            // show token (learning only)
+            document.getElementById("token").innerHTML = `
+                <div class="title">Access Token (Drive)</div>
+                ${tokenResponse.access_token}
+            `;
+
+            // ===== CALL GOOGLE DRIVE API =====
+            fetch("https://www.googleapis.com/drive/v3/files?pageSize=10", {
+                headers: {
+                    Authorization: "Bearer " + tokenResponse.access_token
+                }
+            })
+            .then(res => res.json())
+            .then(data => {
+
+                console.log("DRIVE DATA:", data);
+
+                let html = `<div class="title">Drive Files</div>`;
+
+                if (!data.files || data.files.length === 0) {
+                    html += "<p>No files found</p>";
+                } else {
+                    data.files.forEach(file => {
+                        html += `<p>📄 ${file.name}</p>`;
+                    });
+                }
+
+                document.getElementById("files").innerHTML = html;
+            });
+        }
+    });
+
+    tokenClient.requestAccessToken();
+}
 </script>
 
 </body>
